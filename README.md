@@ -4,59 +4,60 @@ Kelola lomba, dari bagan sampai juara.
 
 Lomba-Lomba membantu panitia 17 Agustus di perumahan atau kantor mengatur lomba, menyusun bagan gugur tunggal, dan mencatat hasil.
 
-## AFL 3 — Pengujian hasil final
+## AFL 3 (Flutter Unit & Widget Testing)
 
-Ketika panitia menyimpan hasil final, juara langsung tampil di bagan panitia. Jika input keliru, pertandingan harus tetap berlangsung agar panitia bisa memperbaikinya.
+Pada AFL 3 ini saya memilih fitur pencatatan hasil pertandingan. Misalnya, kalau peserta Balap Karung hanya dua orang, pertandingan pertama langsung jadi final.
 
-[Unit test final](test/final_result_test.dart) menguji [model Bracket](lib/models/bracket.dart) tanpa API atau database. Untuk menguji `record`, tes menyiapkan dua peserta dan memulai final (Arrange), menyimpan hasil (Act), lalu memeriksa pesan validasi, status pertandingan, dan juara (Assert). Pengacakan memakai seed tetap agar susunan peserta bisa diulang.
+Di [unit test](test/final_result_test.dart), saya menguji method `record()` pada [class Bracket](lib/models/bracket.dart). Salah satu skenarionya seperti ini.
 
-| Skenario | Hasil yang diharapkan |
-|---|---|
-| Bagan dengan satu peserta | Konstruktor melempar `ArgumentError`. |
-| Finalis pertama menang 1–0 | Kedua skor tersimpan, status menjadi `completed`, dan finalis pertama menjadi juara. |
-| Skor −1 di sisi pertama atau kedua | Kedua kasus ditolak. Final tetap aktif dan belum ada juara. |
-| ID pemenang 99 saat peserta hanya 1 dan 2 | Model menolak pilihan tersebut. Final tetap aktif dan belum ada juara. |
+1. **Arrange**. Saya siapkan dua peserta dan mulai pertandingan. Saya pakai `Random(7)` supaya urutan peserta tetap sama setiap kali saya menjalankan test.
+2. **Act**. Saya pilih peserta pertama sebagai pemenang dengan skor 1–0.
+3. **Assert**. Saya cek apakah kedua skor tersimpan, status pertandingan berubah menjadi `completed`, dan peserta pertama tercatat sebagai juara.
 
-[Widget test](test/widget_test.dart) memeriksa alur dari sisi panitia. Menekan **Simpan hasil** tanpa memilih pemenang menampilkan “Pilih pemenang.” Setelah panitia memilih Andi dan menyimpan ulang, “Juara · Andi” muncul di bagan panitia.
+Saya juga coba memasukkan skor negatif untuk masing-masing peserta secara bergantian. Di skenario lain, saya pilih ID 99 sebagai pemenang, padahal yang bertanding hanya peserta dengan ID 1 dan 2. Untuk ketiga kasus ini, hasilnya harus ditolak, pertandingan masih berlangsung, dan belum ada juara.
 
-Jalankan dari direktori aplikasi Flutter.
+Satu test lagi saya pakai untuk memastikan `Bracket` menolak pembuatan bagan kalau pesertanya baru satu orang.
+
+Di [widget test](test/widget_test.dart), saya coba tekan **Simpan hasil** sebelum memilih pemenang. Muncul pesan “Pilih pemenang.” Setelah saya pilih Andi dan simpan lagi, di bagan muncul “Juara · Andi”.
+
+### Cara menjalankan test
+
+Untuk mencoba lima unit test terkait final dan satu widget test, jalankan perintah berikut dari folder yang berisi `pubspec.yaml`.
 
 ```sh
 flutter pub get
 flutter test test/final_result_test.dart
 flutter test test/widget_test.dart --plain-name "go from participant entry to champion"
-flutter test --coverage
-flutter analyze
 ```
 
-Pada 15 Desember 2026, seluruh 14 tes lulus, termasuk 5 unit test baru di `final_result_test.dart`. Laporan `coverage/lcov.info` mencatat 49 dari 49 baris terukur di `lib/models/bracket.dart` dijalankan oleh keseluruhan tes. Angka ini hanya berlaku untuk file tersebut. Analisis statis tidak menemukan masalah.
+Untuk menjalankan semua test dan melihat coverage, gunakan `flutter test --coverage`. Pada 15 Desember 2026, semua 14 test lulus. Khusus untuk `lib/models/bracket.dart`, hasilnya 49 dari 49 baris (100%) di `coverage/lcov.info`. `flutter analyze` juga tidak menemukan masalah.
 
-## Cakupan AFL 2
+## Fitur AFL 2
 
-- Panitia masuk ke sesi demo untuk menambah, mengedit, atau menghapus acara, lomba, dan peserta. Daftar lomba bisa difilter berdasarkan kategori individu atau tim.
-- Panitia bisa mengacak ulang bagan sampai pertandingan pertama dimulai. Peserta yang mendapat *bye* langsung maju ke babak berikutnya. Daftar peserta terkunci begitu pertandingan pertama dimulai.
-- Panitia bisa membatalkan status mulai sebelum menyimpan hasil. Skor opsional. Hasil bisa dikoreksi selama pertandingan berikutnya belum pernah dimulai.
-- Flutter hanya menampilkan kode TV. Web Laravel menangani input kode, tayangan bagan, skor, juara, dan pergantian lomba.
+Panitia bisa menambah, mengedit, dan menghapus acara, lomba, serta peserta. Kalau dalam satu acara ada lomba individu dan tim, panitia bisa memfilter daftar lomba berdasarkan kategori.
 
-Data tetap tersedia selama sesi demo. Keluar dari sesi atau menjalankan ulang aplikasi mengembalikan data contoh.
+Selama pertandingan pertama belum dimulai, panitia masih bisa mengacak ulang bagan. Peserta yang mendapat *bye* langsung lolos ke babak berikutnya. Begitu pertandingan pertama dimulai, daftar peserta terkunci.
 
-## Arsitektur MVVM
+Kalau telanjur menekan **Mulai pertandingan**, panitia masih bisa membatalkannya sebelum menyimpan hasil. Saat mencatat hasil, panitia cukup memilih pemenang. Skor boleh dikosongkan.
 
-| Lapisan | Implementasi |
-|---|---|
-| Model | `Event`, `Competition`, dan `Participant` menyimpan data acara, lomba, dan peserta. `Bracket` dan `BracketMatch` menangani susunan babak, status pertandingan, dan perpindahan pemenang. |
-| Repository | `EventRepository` menyimpan acara, lomba, peserta, dan bagan di memori. Penghapusan acara juga menghapus lomba serta peserta terkait. |
-| ViewModel | `EventViewModel` menggunakan `ChangeNotifier` untuk mengelola filter, memvalidasi input, dan memberi tahu View ketika data berubah. |
-| View | Halaman di `lib/pages/` menampilkan daftar, formulir, bagan, dan kode TV. `ChangeNotifierProvider` menyediakan ViewModel ke halaman, dan `Consumer` membangun ulang tampilan saat state berubah. |
+## Penerapan MVVM
 
-Saat panitia menambah lomba, formulir mengirim nama dan kategori ke `EventViewModel`. ViewModel memeriksa nama duplikat di acara itu, menyimpan lomba lewat repository, lalu memanggil `notifyListeners()`. `Consumer` memperbarui daftar dan jumlah lomba di layar.
+Di versi awal Lomba-Lomba, saya menyimpan daftar lomba di halaman detail acara. Begitu saya kembali ke beranda, lomba yang baru ditambahkan ikut hilang. Saya pindahkan daftar itu ke `EventRepository` yang dipakai sepanjang sesi demo. Sekarang saya bisa menutup halaman detail, membukanya lagi, dan lanjut dari data yang sama. Kalau saya logout atau menjalankan ulang aplikasi, datanya kembali ke data contoh.
+
+Misalnya saya menambahkan lomba Balap Karung. Form di `lib/pages/` mengirim nama dan kategori lomba ke `EventViewModel`. Kalau di acara tersebut belum ada lomba dengan nama yang sama, ViewModel menyimpannya lewat repository, lalu memanggil `notifyListeners()`. Dengan begitu, daftar dan jumlah lomba di layar ikut berubah.
+
+Untuk aturan pertandingan, saya taruh logikanya di model `Bracket`. Salah satu contohnya saat panitia salah memilih pemenang semifinal. Kalau saya hanya mengganti nama pemenang di halaman semifinal, peserta yang masuk ke final masih salah.
+
+Di [test dengan empat peserta](test/bracket_test.dart), saya ubah pemenang semifinal dan cek siapa yang masuk final. Setelah final dimulai, saya coba koreksi lagi hasil semifinal tadi. Kali ini koreksinya harus ditolak.
+
+Kalau saya cek manual, saya harus input empat peserta, buat bagan, lalu jalankan kedua semifinal dulu. Dengan `flutter test test/bracket_test.dart`, saya bisa mengulang skenario tadi tanpa perlu input ulang peserta.
 
 ## Alur demo
 
 1. Pilih **Masuk**, buka **Agustusan Warga**, dan pilih **Balap Karung**. Tambahkan dua peserta.
 2. Buka **Bagan pertandingan** dan pilih **Buat bagan**. Panitia dapat memilih **Acak ulang** hingga pertandingan pertama dimulai.
 3. Pilih **Mulai pertandingan**, lalu **Catat hasil**. Pilih pemenang, isi skor jika perlu, lalu pilih **Simpan hasil**. Dengan dua peserta, pertandingan ini langsung menentukan juara.
-4. Setelah final selesai, buka **Kode TV** dari detail acara. Kode demo lokal belum terhubung ke server. Untuk mencoba tayangan, gunakan kode dari demo Laravel.
+4. Setelah final selesai, buka **Kode TV** dari detail acara. Di HP, panitia hanya melihat kode. Bagan dan skor untuk penonton ditayangkan lewat web Laravel. Kode demo di aplikasi ini belum terhubung ke server.
 
 ## Menjalankan di Android
 
@@ -70,7 +71,7 @@ flutter devices
 flutter run -d <device-id>
 ```
 
-Ganti `<device-id>` dengan ID perangkat Android dari `flutter devices`. Untuk menyalakan emulator yang sudah tersedia:
+Ganti `<device-id>` dengan ID perangkat Android dari `flutter devices`. Untuk menyalakan emulator yang sudah tersedia, jalankan perintah berikut.
 
 ```sh
 flutter emulators
@@ -88,9 +89,3 @@ flutter build apk --debug
 Tes bagan mencakup 2–33 peserta, *bye*, perpindahan pemenang, dan koreksi hasil. Tes widget mengikuti alur dari memasukkan peserta sampai juara tampil di bagan panitia, lalu memastikan halaman kode TV tidak menampilkan pertandingan.
 
 Perintah build menghasilkan `build/app/outputs/flutter-apk/app-debug.apk`.
-
-## Refleksi AFL 2
-
-Di versi awal Lomba-Lomba, saya menyimpan daftar lomba di halaman detail acara. Begitu saya kembali ke beranda, lomba yang baru ditambahkan ikut hilang. Saya pindahkan daftar itu ke repository yang dipakai sepanjang sesi demo. Sekarang saya bisa menutup halaman detail, membukanya lagi, dan lanjut dari data yang sama.
-
-Kasus yang membantu saya memahami MVVM adalah koreksi hasil semifinal. Kalau panitia salah memilih pemenang, mengganti nama di layar semifinal saja masih menyisakan finalis yang salah. Saya taruh aturan koreksi di model `Bracket`. Di tes dengan empat peserta, saya ubah pemenang semifinal dan periksa siapa yang masuk final. Setelah final dimulai, saya coba ubah hasil semifinal itu sekali lagi. Kali ini model menolak koreksinya. Saya bisa memeriksa kedua kondisi itu tanpa membuka halaman pertandingan. Di aplikasi, ViewModel meneruskan pilihan panitia ke model, lalu memberi tahu halaman bagan saat hasilnya berubah.
