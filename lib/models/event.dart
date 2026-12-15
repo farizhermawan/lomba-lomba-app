@@ -1,12 +1,12 @@
 class Event {
-  const Event(this.id, this.name, this.date, this.location);
+  const Event(this.id, this.name, this.date, this.location, {this.tvCode});
 
   final int id;
   final String name;
   final DateTime date;
   final String location;
 
-  String get tvCode => (10000 + id % 90000).toString();
+  final String? tvCode;
 
   String get details {
     const months = [

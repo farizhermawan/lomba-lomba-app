@@ -18,13 +18,6 @@ class EventViewModel extends ChangeNotifier {
 
   Event? event(int id) => _repository.event(id);
 
-  Event? eventForTvCode(String code) {
-    for (final event in events) {
-      if (event.tvCode == code) return event;
-    }
-    return null;
-  }
-
   void saveEvent(String name, DateTime date, String location, {int? id}) {
     final trimmedName = name.trim();
     if (trimmedName.isEmpty) return;

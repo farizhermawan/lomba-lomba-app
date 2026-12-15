@@ -54,7 +54,7 @@ class BracketPage extends StatelessWidget {
                     ),
                   ),
                 if (bracket != null)
-                  ...bracketSections(
+                  ..._bracketSections(
                     context,
                     model,
                     competitionId,
@@ -114,12 +114,12 @@ class BracketPage extends StatelessWidget {
   );
 }
 
-List<Widget> bracketSections(
+List<Widget> _bracketSections(
   BuildContext context,
   EventViewModel model,
   int competitionId,
   Bracket bracket, {
-  List<Widget> Function(BracketMatch)? actions,
+  required List<Widget> Function(BracketMatch) actions,
 }) {
   final rounds = bracket.rounds;
   String name(int? id) => model.participantName(competitionId, id);
@@ -138,11 +138,7 @@ List<Widget> bracketSections(
         style: Theme.of(context).textTheme.titleLarge,
       ),
       for (final match in rounds[index])
-        _MatchCard(
-          match: match,
-          name: name,
-          actions: actions?.call(match) ?? const [],
-        ),
+        _MatchCard(match: match, name: name, actions: actions(match)),
     ],
   ];
 }

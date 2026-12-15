@@ -29,7 +29,13 @@ class EventRepository {
 
   void saveEvent(String name, DateTime date, String location, {int? id}) {
     final key = id ?? _nextId++;
-    _events[key] = Event(key, name, date, location);
+    _events[key] = Event(
+      key,
+      name,
+      date,
+      location,
+      tvCode: _events[key]?.tvCode,
+    );
   }
 
   void deleteEvent(int id) {

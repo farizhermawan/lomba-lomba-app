@@ -8,7 +8,7 @@ import '../viewmodels/event_view_model.dart';
 import 'competition_form.dart';
 import 'competition_page.dart';
 import 'event_form.dart';
-import 'tv_page.dart';
+import 'tv_code_page.dart';
 
 class EventPage extends StatelessWidget {
   const EventPage({super.key, required this.eventId});
@@ -35,10 +35,10 @@ class EventPage extends StatelessWidget {
           title: const Text('Detail acara'),
           actions: [
             IconButton(
-              tooltip: 'Mode TV',
+              tooltip: 'Kode TV',
               icon: const Icon(Icons.tv_outlined),
               onPressed: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(builder: (_) => TvAccessPage(event: event)),
+                MaterialPageRoute(builder: (_) => TvCodePage(event: event)),
               ),
             ),
             IconButton(

@@ -1,8 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lomba_lomba/app.dart';
+import 'package:lomba_lomba/models/event.dart';
+import 'package:lomba_lomba/pages/tv_code_page.dart';
 
 void main() {
+  testWidgets('show the server TV code without a playback form', (
+    tester,
+  ) async {
+    final event = Event(
+      1,
+      'Pekan Olahraga',
+      DateTime(2027),
+      '',
+      tvCode: '52784',
+    );
+    await tester.pumpWidget(MaterialApp(home: TvCodePage(event: event)));
+    expect(find.text('52784'), findsOneWidget);
+    expect(find.text('Kode demo'), findsNothing);
+    expect(find.byType(TextFormField), findsNothing);
+    expect(find.byType(FilledButton), findsNothing);
+  });
+
   testWidgets(
     'validate, cancel confirmation, then add and filter a competition',
     (tester) async {
@@ -136,62 +155,56 @@ void main() {
       expect(find.text('2 lomba'), findsOneWidget);
     },
   );
-  testWidgets(
-    'go from participant entry to champion and show the result on TV',
-    (tester) async {
-      await tester.binding.setSurfaceSize(const Size(390, 1000));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      await tester.pumpWidget(const LombaApp());
+  testWidgets('go from participant entry to champion and check the TV code', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(const LombaApp());
 
-      Future<void> tapText(String label) async {
-        await tester.tap(find.text(label));
-        await tester.pumpAndSettle();
-      }
+    Future<void> tapText(String label) async {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
 
-      await tapText('Masuk');
-      await tapText('Kelola lomba');
-      await tapText('Balap Karung');
-      for (final name in ['Andi', 'Rizki']) {
-        await tapText('Tambah peserta');
-        await tester.enterText(find.byType(TextFormField), name);
-        await tapText('Simpan');
-      }
-      await tapText('Bagan pertandingan');
-      await tapText('Buat bagan');
-      await tapText('Acak ulang');
-      await tapText('Mulai pertandingan');
-      expect(find.text('Acak ulang'), findsNothing);
-      await tapText('Catat hasil');
-      await tapText('Simpan hasil');
-      expect(find.text('Pilih pemenang.'), findsOneWidget);
-      await tester.tap(find.byType(DropdownButtonFormField<int>));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Andi').last);
-      await tester.pumpAndSettle();
-      await tapText('Simpan hasil');
-      expect(find.text('Juara · Andi'), findsOneWidget);
+    await tapText('Masuk');
+    await tapText('Kelola lomba');
+    await tapText('Balap Karung');
+    for (final name in ['Andi', 'Rizki']) {
+      await tapText('Tambah peserta');
+      await tester.enterText(find.byType(TextFormField), name);
+      await tapText('Simpan');
+    }
+    await tapText('Bagan pertandingan');
+    await tapText('Buat bagan');
+    await tapText('Acak ulang');
+    await tapText('Mulai pertandingan');
+    expect(find.text('Acak ulang'), findsNothing);
+    await tapText('Catat hasil');
+    await tapText('Simpan hasil');
+    expect(find.text('Pilih pemenang.'), findsOneWidget);
+    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Andi').last);
+    await tester.pumpAndSettle();
+    await tapText('Simpan hasil');
+    expect(find.text('Juara · Andi'), findsOneWidget);
 
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(find.text('Tambah peserta'), findsNothing);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Mode TV'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextFormField), '99999');
-      await tapText('Buka tampilan TV');
-      expect(find.text('Kode tayang tidak ditemukan.'), findsOneWidget);
-      await tester.enterText(find.byType(TextFormField), '10000');
-      await tapText('Buka tampilan TV');
-      expect(find.text('Juara · Andi'), findsOneWidget);
-      expect(find.text('Koreksi hasil'), findsNothing);
-      await tester.pump(const Duration(seconds: 15));
-      expect(find.text('Tarik Tambang'), findsOneWidget);
-      expect(find.text('Bagan belum dibuat.'), findsOneWidget);
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-    },
-  );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Tambah peserta'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Kode TV'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kode demo'), findsOneWidget);
+    expect(find.text('10000'), findsOneWidget);
+    expect(find.byType(TextFormField), findsNothing);
+    expect(find.text('Juara · Andi'), findsNothing);
+    expect(find.text('Final'), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+  });
   testWidgets('start with login and return there after logout', (tester) async {
     await tester.pumpWidget(const LombaApp());
     expect(find.text('Acara saya'), findsNothing);
