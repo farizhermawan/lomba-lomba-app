@@ -2,15 +2,61 @@ import 'package:characters/characters.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/bracket.dart';
+import '../services/api.dart';
 import '../models/competition.dart';
 import '../models/event.dart';
 import '../models/participant.dart';
 import '../repositories/event_repository.dart';
 
 class EventViewModel extends ChangeNotifier {
-  EventViewModel(this._repository);
+  EventViewModel(this._repository, {this.api, this.onExpired});
 
-  final EventRepository _repository;
+  EventRepository _repository;
+  final Api? api;
+  final VoidCallback? onExpired;
+  String organizer = 'Panitia';
+  String? organizerEmail;
+  bool busy = false;
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    api?.close();
+    super.dispose();
+  }
+
+  Future<String?> refresh() => _sync('GET', 'events');
+
+  Future<String?> _sync(
+    String method,
+    String path, [
+    Map<String, dynamic>? data,
+  ]) async {
+    if (busy) return 'Tunggu proses sebelumnya selesai.';
+    busy = true;
+    notifyListeners();
+    try {
+      final response = await api!.send(method, path, data);
+      if (_disposed) return null;
+      _repository = EventRepository.fromServer(response);
+      organizer = response['organizer'] ?? 'Panitia';
+      organizerEmail = response['organizer_email'] as String?;
+      if (method == 'POST' && path.endsWith('/competitions')) _filter = 'Semua';
+      return null;
+    } on ApiFailure catch (error) {
+      if (error.status == 401 && !_disposed) onExpired?.call();
+      return error.message;
+    } catch (_) {
+      return 'Data dari server tidak bisa dibaca.';
+    } finally {
+      busy = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  Future<String?> _save(String path, int? id, Map<String, dynamic> data) =>
+      _sync(id == null ? 'POST' : 'PUT', id == null ? path : '$path/$id', data);
   String _filter = 'Semua';
 
   String get filter => _filter;
@@ -18,16 +64,31 @@ class EventViewModel extends ChangeNotifier {
 
   Event? event(int id) => _repository.event(id);
 
-  void saveEvent(String name, DateTime date, String location, {int? id}) {
+  Future<String?> saveEvent(
+    String name,
+    DateTime date,
+    String location, {
+    int? id,
+  }) async {
     final trimmedName = name.trim();
-    if (trimmedName.isEmpty) return;
+    if (trimmedName.isEmpty) return null;
+    if (api != null) {
+      return _save('events', id, {
+        'name': trimmedName,
+        'date': date.toIso8601String().split('T').first,
+        'location': location.trim(),
+      });
+    }
     _repository.saveEvent(trimmedName, date, location.trim(), id: id);
     notifyListeners();
+    return null;
   }
 
-  void deleteEvent(int id) {
+  Future<String?> deleteEvent(int id) async {
+    if (api != null) return _sync('DELETE', 'events/$id');
     _repository.deleteEvent(id);
     notifyListeners();
+    return null;
   }
 
   int competitionCount(int eventId) => _repository.competitions(eventId).length;
@@ -49,10 +110,13 @@ class EventViewModel extends ChangeNotifier {
   bool participantsLocked(int competitionId) =>
       bracket(competitionId)?.locked ?? false;
 
-  String? generateBracket(int competitionId) {
+  Future<String?> generateBracket(int competitionId) async {
     if (participantsLocked(competitionId)) return 'Bagan sudah dikunci.';
     final ids = participants(competitionId).map((item) => item.id).toList();
     if (ids.length < 2) return 'Tambahkan minimal dua peserta atau tim.';
+    if (api != null) {
+      return _sync('POST', 'competitions/$competitionId/bracket');
+    }
     _repository.saveBracket(competitionId, Bracket(ids));
     notifyListeners();
     return null;
@@ -65,29 +129,50 @@ class EventViewModel extends ChangeNotifier {
     return 'Menunggu peserta';
   }
 
-  String? startMatch(int competitionId, BracketMatch match) => _changeMatch(
-    competitionId,
-    (bracket) => bracket.start(match.round, match.index),
-  );
+  Future<String?> startMatch(int competitionId, BracketMatch match) =>
+      api != null
+      ? _sync(
+          'POST',
+          'competitions/$competitionId/matches/${match.round}/${match.index}/start',
+        )
+      : _changeMatch(
+          competitionId,
+          (bracket) => bracket.start(match.round, match.index),
+        );
 
-  String? cancelMatch(int competitionId, BracketMatch match) => _changeMatch(
-    competitionId,
-    (bracket) => bracket.cancel(match.round, match.index),
-  );
+  Future<String?> cancelMatch(int competitionId, BracketMatch match) =>
+      api != null
+      ? _sync(
+          'POST',
+          'competitions/$competitionId/matches/${match.round}/${match.index}/cancel',
+        )
+      : _changeMatch(
+          competitionId,
+          (bracket) => bracket.cancel(match.round, match.index),
+        );
 
-  String? recordMatch(
+  Future<String?> recordMatch(
     int competitionId,
     BracketMatch match,
     int winner,
     int? first,
     int? second,
-  ) => _changeMatch(
-    competitionId,
-    (bracket) =>
-        bracket.record(match.round, match.index, winner, first, second),
-  );
+  ) => api != null
+      ? _sync(
+          'POST',
+          'competitions/$competitionId/matches/${match.round}/${match.index}/result',
+          {'winner': winner, 'first_score': first, 'second_score': second},
+        )
+      : _changeMatch(
+          competitionId,
+          (bracket) =>
+              bracket.record(match.round, match.index, winner, first, second),
+        );
 
-  String? _changeMatch(int competitionId, String? Function(Bracket) change) {
+  Future<String?> _changeMatch(
+    int competitionId,
+    String? Function(Bracket) change,
+  ) async {
     final current = bracket(competitionId);
     if (current == null) return 'Bagan belum tersedia.';
     final error = change(current);
@@ -132,7 +217,12 @@ class EventViewModel extends ChangeNotifier {
     return null;
   }
 
-  String? saveCompetition(int eventId, String name, bool team, {int? id}) {
+  Future<String?> saveCompetition(
+    int eventId,
+    String name,
+    bool team, {
+    int? id,
+  }) async {
     if (event(eventId) == null) return 'Acara sudah dihapus';
     if (id != null && competition(id) == null) return 'Lomba sudah dihapus';
     if (id != null && participantsLocked(id) && competition(id)?.team != team) {
@@ -140,6 +230,12 @@ class EventViewModel extends ChangeNotifier {
     }
     final error = validateCompetition(eventId, name, id: id);
     if (error != null) return error;
+    if (api != null) {
+      return _save('events/$eventId/competitions', id, {
+        'name': name.trim(),
+        'team': team,
+      });
+    }
     if (id != null && competition(id)?.team != team) {
       _repository.clearBracket(id);
     }
@@ -149,27 +245,40 @@ class EventViewModel extends ChangeNotifier {
     return null;
   }
 
-  void deleteCompetition(int id) {
+  Future<String?> deleteCompetition(int id) async {
+    if (api != null) return _sync('DELETE', 'competitions/$id');
     _repository.deleteCompetition(id);
     notifyListeners();
+    return null;
   }
 
-  String? saveParticipant(int competitionId, String name, {int? id}) {
+  Future<String?> saveParticipant(
+    int competitionId,
+    String name, {
+    int? id,
+  }) async {
     if (participantsLocked(competitionId)) {
       return 'Daftar peserta sudah dikunci.';
     }
     final error = validateParticipant(competitionId, name, id: id);
     if (error != null) return error;
+    if (api != null) {
+      return _save('competitions/$competitionId/participants', id, {
+        'name': name.trim(),
+      });
+    }
     _repository.saveParticipant(competitionId, name.trim(), id: id);
     if (id == null) _repository.clearBracket(competitionId);
     notifyListeners();
     return null;
   }
 
-  void deleteParticipant(int competitionId, int id) {
-    if (participantsLocked(competitionId)) return;
+  Future<String?> deleteParticipant(int competitionId, int id) async {
+    if (participantsLocked(competitionId)) return null;
+    if (api != null) return _sync('DELETE', 'participants/$id');
     _repository.deleteParticipant(competitionId, id);
     _repository.clearBracket(competitionId);
     notifyListeners();
+    return null;
   }
 }

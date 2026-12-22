@@ -9,7 +9,12 @@ class BracketPage extends StatelessWidget {
 
   final int competitionId;
 
-  void showError(BuildContext context, String? error) {
+  Future<void> showError(
+    BuildContext context,
+    Future<String?> operation,
+  ) async {
+    final error = await operation;
+    if (!context.mounted) return;
     if (error == null) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
   }
@@ -198,7 +203,7 @@ class _ResultDialog extends StatefulWidget {
 
   final BracketMatch match;
   final String Function(int?) name;
-  final String? Function(int, int?, int?) save;
+  final Future<String?> Function(int, int?, int?) save;
 
   @override
   State<_ResultDialog> createState() => _ResultDialogState();
@@ -210,7 +215,7 @@ class _ResultDialogState extends State<_ResultDialog> {
   late String second = widget.match.secondScore?.toString() ?? '';
   String? error;
 
-  void submit() {
+  Future<void> submit() async {
     final firstScore = int.tryParse(first.trim());
     final secondScore = int.tryParse(second.trim());
     if ((first.trim().isNotEmpty && firstScore == null) ||
@@ -223,7 +228,8 @@ class _ResultDialogState extends State<_ResultDialog> {
       setState(() => error = 'Pilih pemenang.');
       return;
     }
-    final failure = widget.save(selected, firstScore, secondScore);
+    final failure = await widget.save(selected, firstScore, secondScore);
+    if (!mounted) return;
     if (failure == null) {
       Navigator.pop(context);
     } else {

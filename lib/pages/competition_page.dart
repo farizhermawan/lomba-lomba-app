@@ -100,7 +100,13 @@ class CompetitionPage extends StatelessWidget {
                   'Daftar peserta lomba ini ikut dihapus.',
                 );
                 if (!context.mounted || !confirmed) return;
-                model.deleteCompetition(competitionId);
+                final error = await model.deleteCompetition(competitionId);
+                if (!context.mounted) return;
+                if (error != null) {
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(error)));
+                  return;
+                }
                 Navigator.pop(context);
               },
             ),
@@ -199,10 +205,17 @@ class CompetitionPage extends StatelessWidget {
                                   'Nama ini akan dihapus dari daftar lomba.',
                                 );
                                 if (!context.mounted || !confirmed) return;
-                                model.deleteParticipant(
+                                final error = await model.deleteParticipant(
                                   competitionId,
                                   participant.id,
                                 );
+                                if (!context.mounted) return;
+                                if (error != null) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text(error)),
+                                  );
+                                  return;
+                                }
                               },
                             ),
                     ),

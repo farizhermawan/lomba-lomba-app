@@ -69,14 +69,22 @@ class _EventFormState extends State<EventForm> {
               ),
               const SizedBox(height: 16),
               FilledButton(
-                onPressed: () {
+                onPressed: () async {
                   if (!formKey.currentState!.validate()) return;
-                  context.read<EventViewModel?>()!.saveEvent(
-                    name.text,
-                    date,
-                    location.text,
-                    id: widget.event?.id,
-                  );
+                  final error = await context
+                      .read<EventViewModel?>()!
+                      .saveEvent(
+                        name.text,
+                        date,
+                        location.text,
+                        id: widget.event?.id,
+                      );
+                  if (!context.mounted) return;
+                  if (error != null) {
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text(error)));
+                    return;
+                  }
                   Navigator.pop(context);
                 },
                 child: const Text('Simpan acara'),

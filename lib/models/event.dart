@@ -1,12 +1,10 @@
 class Event {
-  const Event(this.id, this.name, this.date, this.location, {this.tvCode});
+  const Event(this.id, this.name, this.date, this.location);
 
   final int id;
   final String name;
   final DateTime date;
   final String location;
-
-  final String? tvCode;
 
   String get details {
     const months = [

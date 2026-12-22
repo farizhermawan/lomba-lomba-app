@@ -52,12 +52,13 @@ class _CompetitionFormState extends State<CompetitionForm> {
     );
     if (!mounted || confirmed != true) return;
     final model = context.read<EventViewModel?>()!;
-    final error = model.saveCompetition(
+    final error = await model.saveCompetition(
       widget.eventId,
       name,
       team,
       id: widget.competition?.id,
     );
+    if (!mounted) return;
     if (error != null) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(error)));

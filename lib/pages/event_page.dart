@@ -8,7 +8,7 @@ import '../viewmodels/event_view_model.dart';
 import 'competition_form.dart';
 import 'competition_page.dart';
 import 'event_form.dart';
-import 'tv_code_page.dart';
+import 'tv_code_dialog.dart';
 
 class EventPage extends StatelessWidget {
   const EventPage({super.key, required this.eventId});
@@ -37,8 +37,13 @@ class EventPage extends StatelessWidget {
             IconButton(
               tooltip: 'Kode TV',
               icon: const Icon(Icons.tv_outlined),
-              onPressed: () => Navigator.of(context).push<void>(
-                MaterialPageRoute(builder: (_) => TvCodePage(event: event)),
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => TvCodeDialog(
+                  event: event,
+                  api: model.api,
+                  onExpired: model.onExpired,
+                ),
               ),
             ),
             IconButton(
@@ -72,7 +77,13 @@ class EventPage extends StatelessWidget {
                   ),
                 );
                 if (!context.mounted || confirmed != true) return;
-                model.deleteEvent(eventId);
+                final error = await model.deleteEvent(eventId);
+                if (!context.mounted) return;
+                if (error != null) {
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(error)));
+                  return;
+                }
                 Navigator.pop(context);
               },
             ),

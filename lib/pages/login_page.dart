@@ -3,8 +3,45 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
 class LoginPage extends StatelessWidget {
-  const LoginPage({super.key, required this.onSignIn});
+  const LoginPage({
+    super.key,
+    required this.onSignIn,
+    required this.online,
+    required this.loading,
+    this.message,
+    this.onTicket,
+  });
   final VoidCallback onSignIn;
+  final bool online;
+  final bool loading;
+  final String? message;
+  final ValueChanged<String>? onTicket;
+
+  Future<void> enterTicket(BuildContext context) async {
+    var ticket = '';
+    final value = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Kode akses pengembangan'),
+        content: TextField(
+          autofocus: true,
+          obscureText: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          onChanged: (value) => ticket = value,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, ticket),
+            child: const Text('Masuk'),
+          ),
+        ],
+      ),
+    );
+    if (value != null && value.isNotEmpty && context.mounted) {
+      onTicket?.call(value);
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -35,12 +72,25 @@ class LoginPage extends StatelessWidget {
               'Kelola lomba, dari bagan sampai juara.',
               style: Theme.of(context).textTheme.headlineMedium,
             ),
-            const SizedBox(height: 12),
-            const Text(
-              'Masuk sebagai panitia demo untuk mencoba alur pengelolaan acara.',
-            ),
             const SizedBox(height: 28),
-            FilledButton(onPressed: onSignIn, child: const Text('Masuk')),
+            if (message != null)
+              Text(
+                message!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            if (loading)
+              const Center(child: CircularProgressIndicator())
+            else ...[
+              FilledButton(
+                onPressed: onSignIn,
+                child: Text(online ? 'Masuk dengan Google' : 'Masuk'),
+              ),
+              if (onTicket != null)
+                TextButton(
+                  onPressed: () => enterTicket(context),
+                  child: const Text('Gunakan kode akses'),
+                ),
+            ],
           ],
         ),
       ),

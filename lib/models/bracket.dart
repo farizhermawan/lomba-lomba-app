@@ -25,24 +25,51 @@ class BracketMatch {
 }
 
 class Bracket {
-  Bracket(List<int> participants, {Random? random}) {
+  Bracket(List<int> participants, {Random? random})
+    : this.seeded(List.of(participants)..shuffle(random));
+
+  // Pertahankan urutan saat membuka bagan yang sudah diundi.
+  Bracket.seeded(List<int> participants) {
     if (participants.length < 2) {
       throw ArgumentError('A bracket needs at least two participants.');
     }
-    final shuffled = List.of(participants)..shuffle(random);
     var size = 2;
-    while (size < shuffled.length) {
+    while (size < participants.length) {
       size *= 2;
     }
-    final byes = size - shuffled.length;
+    final byes = size - participants.length;
     var cursor = 0;
     _seeds = List.generate(size ~/ 2, (index) {
-      final first = shuffled[cursor++];
-      return (first, index < byes ? null : shuffled[cursor++]);
+      final first = participants[cursor++];
+      return (first, index < byes ? null : participants[cursor++]);
     });
     _roundSizes = [
       for (var matches = size ~/ 2; matches > 0; matches ~/= 2) matches,
     ];
+  }
+
+  factory Bracket.fromServer(Map<String, dynamic> data) {
+    final rounds = data['rounds'] as List;
+    final ids = [
+      for (final match in rounds.first as List)
+        ...[match['first'], match['second']].whereType<int>(),
+    ];
+    final bracket = Bracket.seeded(ids);
+    for (final (r, round) in rounds.indexed) {
+      for (final (i, match) in (round as List).indexed) {
+        final key = (r, i);
+        if (match['started'] == true) bracket._started.add(key);
+        if (match['status'] == 'active') bracket._active.add(key);
+        if (match['status'] == 'completed') {
+          bracket._results[key] = (
+            match['winner'] as int,
+            match['first_score'] as int?,
+            match['second_score'] as int?,
+          );
+        }
+      }
+    }
+    return bracket;
   }
 
   late final List<(int, int?)> _seeds;

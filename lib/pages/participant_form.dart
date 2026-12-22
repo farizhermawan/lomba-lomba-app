@@ -32,16 +32,22 @@ class _ParticipantFormState extends State<ParticipantForm> {
     super.dispose();
   }
 
-  void save() {
+  Future<void> save() async {
     if (!formKey.currentState!.validate()) return;
     final name = nameController.text.trim();
     final model = context.read<EventViewModel?>()!;
-    final error = model.saveParticipant(
+    final error = await model.saveParticipant(
       widget.competitionId,
       name,
       id: widget.participant?.id,
     );
-    if (error == null) Navigator.pop(context, name);
+    if (!mounted) return;
+    if (error != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    Navigator.pop(context, name);
   }
 
   @override
